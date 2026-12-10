@@ -1,0 +1,93 @@
+package com.kitswiki.overthink.screens;
+
+import com.badlogic.ashley.core.Entity;
+import com.badlogic.ashley.core.PooledEngine;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.physics.box2d.Box2DDebugRenderer;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.kitswiki.overthink.GameSession;
+import com.kitswiki.overthink.factories.EntityFactory;
+import com.kitswiki.overthink.map.ObjectCreator;
+import com.kitswiki.overthink.map.TiledMapReader;
+import com.kitswiki.overthink.systems.*;
+
+public class GameScreen implements Screen {
+
+    private final PooledEngine engine;
+    private final GameSession gameSession;
+
+    private final RenderSystem renderSystem;
+    private final PhysicSystem physicSystem;
+
+    private final TiledMapReader mapReader;
+
+    private final EntityFactory entityFactory;
+    private final ObjectCreator objectCreator;
+
+    private final Box2DDebugRenderer debugRenderer;
+
+    public GameScreen(GameSession gameSession) {
+        this.engine = new PooledEngine();
+        this.gameSession = gameSession;
+        this.mapReader = new TiledMapReader(gameSession.getAssetManager().get("tiled/world.tmx"));
+
+        this.renderSystem = new RenderSystem(gameSession,mapReader);
+        this.physicSystem = new PhysicSystem();
+
+        this.entityFactory = new EntityFactory(engine,gameSession,mapReader,physicSystem.getWorld());
+        this.objectCreator = new ObjectCreator(mapReader,entityFactory);
+        this.debugRenderer = new Box2DDebugRenderer();
+    }
+
+    @Override
+    public void show() {
+
+        Entity sleepy = objectCreator.createSleepy();
+        Entity player = entityFactory.createPlayer();
+
+        engine.addSystem(new PlayerInputSystem());
+        engine.addSystem(new BubbleCreatorSystem(entityFactory,gameSession));
+        engine.addSystem(new MovementSystem(gameSession));
+        engine.addSystem(new BubbleFollowSystem(sleepy,gameSession));
+        engine.addSystem(physicSystem);
+        engine.addSystem(new PhysicSyncSystem());
+        engine.addSystem(renderSystem);
+        engine.addSystem(new InteractSystem(player,sleepy,gameSession));
+    }
+
+    @Override
+    public void render(float delta) {
+        ScreenUtils.clear(0,0,0,1);
+
+        gameSession.updateTime(delta);
+        engine.update(delta);
+
+        renderSystem.getViewport().apply();
+     //   debugRenderer.render(physicSystem.getWorld(),renderSystem.getCamera().combined);
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        renderSystem.resize(width,height);
+    }
+
+    @Override
+    public void pause() {
+
+    }
+
+    @Override
+    public void resume() {
+
+    }
+
+    @Override
+    public void hide() {
+
+    }
+
+    @Override
+    public void dispose() {
+        renderSystem.dispose();
+    }
+}
