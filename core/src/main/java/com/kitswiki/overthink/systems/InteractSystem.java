@@ -52,7 +52,7 @@ public class InteractSystem extends EntitySystem {
 
         if(kidComp.interactTarget != null)
         {
-            interactWKid(kidComp.interactTarget);
+            //interactWKid(kidComp.interactTarget);
             return;
         }
 
