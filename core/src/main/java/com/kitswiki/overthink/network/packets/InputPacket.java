@@ -5,6 +5,6 @@ public class InputPacket {
     public float dirX;
     public float dirY;
 
-    public boolean interact;
-
+    // Total E presses this match, so coalescing packets preserves each press.
+    public long interactCount;
 }

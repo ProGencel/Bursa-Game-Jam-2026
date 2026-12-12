@@ -3,12 +3,17 @@ package com.kitswiki.overthink.network;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.*;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class LanConnection implements AutoCloseable {
 
-    private final BlockingQueue<String> outgoing = new LinkedBlockingQueue<>();
-    private final ConcurrentLinkedQueue<String> incoming = new ConcurrentLinkedQueue<>();
+    public static final int PORT = 54555;
+
+    // Both streams carry complete state. Pending messages can be replaced by newer ones.
+    private final BlockingQueue<String> outgoing = new ArrayBlockingQueue<>(1);
+    private final AtomicReference<String> incoming = new AtomicReference<>();
 
     private volatile boolean connected, closed;
     private volatile String error;
@@ -34,10 +39,12 @@ public class LanConnection implements AutoCloseable {
             try {
                 if(host)
                 {
-                    try(ServerSocket server = new ServerSocket(port)) {
+                    try(ServerSocket server = new ServerSocket()) {
                         synchronized(this) {
                             if(closed) return;
                             listener = server;
+                            server.setReuseAddress(true);
+                            server.bind(new InetSocketAddress(port));
                         }
 
                         try(Socket peer = server.accept()) {
@@ -49,12 +56,16 @@ public class LanConnection implements AutoCloseable {
                 else
                 {
                     try(Socket peer = new Socket()) {
+                        synchronized(this) {
+                            if(closed) return;
+                            socket = peer;
+                        }
                         peer.connect(new InetSocketAddress(ip, port), 5000);
                         communicate(peer);
                     }
                 }
             } catch(IOException e) {
-                if(!closed) error = e.toString();
+                if(!closed) error = e.getMessage();
             } finally {
                 close();
             }
@@ -66,6 +77,7 @@ public class LanConnection implements AutoCloseable {
 
     private void communicate(Socket peer) throws IOException {
         peer.setTcpNoDelay(true);
+        peer.setSoTimeout(8000);
 
         BufferedReader reader = new BufferedReader(new InputStreamReader(peer.getInputStream(), StandardCharsets.UTF_8));
         BufferedWriter out = new BufferedWriter(new OutputStreamWriter(peer.getOutputStream(), StandardCharsets.UTF_8));
@@ -74,11 +86,9 @@ public class LanConnection implements AutoCloseable {
             if(closed) return;
 
             socket = peer;
-
             writer = new Thread(() -> writeMessages(out), "LAN-Writer");
             writer.setDaemon(true);
             writer.start();
-
             connected = true;
         }
 
@@ -86,7 +96,7 @@ public class LanConnection implements AutoCloseable {
 
         while(!closed && (message = reader.readLine()) != null)
         {
-            incoming.offer(message);
+            incoming.set(message);
         }
     }
 
@@ -101,7 +111,7 @@ public class LanConnection implements AutoCloseable {
         } catch(InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch(IOException e) {
-            if(!closed) error = e.toString();
+            if(!closed) error = e.getMessage();
         } finally {
             close();
         }
@@ -111,16 +121,22 @@ public class LanConnection implements AutoCloseable {
         return connected;
     }
 
+    public boolean isClosed() {
+        return closed;
+    }
+
     public String getError() {
         return error;
     }
 
-    public void send(String message) {
-        if(connected) outgoing.offer(message);
+    public synchronized void send(String message) {
+        if(!connected) return;
+        outgoing.poll();
+        outgoing.offer(message);
     }
 
     public String receive() {
-        return incoming.poll();
+        return incoming.getAndSet(null);
     }
 
     @Override
@@ -138,6 +154,7 @@ public class LanConnection implements AutoCloseable {
             if(socket != null) socket.close();
         } catch(IOException ignored) {}
 
+        outgoing.clear();
         if(writer != null) writer.interrupt();
     }
 }

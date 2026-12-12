@@ -7,6 +7,6 @@ public class PlayerComponent implements Component {
 
     public int playerId;
     public PlayerType playerType;
-    public boolean interact;
+    public boolean facingLeft;
 
 }
