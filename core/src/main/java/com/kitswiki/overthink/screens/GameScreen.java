@@ -12,6 +12,7 @@ import com.kitswiki.overthink.factories.EntityFactory;
 import com.kitswiki.overthink.map.ObjectCreator;
 import com.kitswiki.overthink.map.TiledMapReader;
 import com.kitswiki.overthink.network.LanConnection;
+import com.kitswiki.overthink.network.PlayerNetworkSync;
 import com.kitswiki.overthink.systems.*;
 
 public class GameScreen implements Screen {
@@ -30,7 +31,12 @@ public class GameScreen implements Screen {
     private final Box2DDebugRenderer debugRenderer;
 
     private LanConnection network;
+    private PlayerNetworkSync networkSync;
     private boolean testSent;
+
+    private Entity sense;
+    private Entity logic;
+    private Entity kid;
 
     public GameScreen(GameSession gameSession) {
         this.engine = new PooledEngine();
@@ -48,9 +54,9 @@ public class GameScreen implements Screen {
     @Override
     public void show() {
 
-        Entity sense = entityFactory.createSense();
-        Entity logic = entityFactory.createLogic();
-        Entity kid = objectCreator.createKid();
+        sense = entityFactory.createSense();
+        logic = entityFactory.createLogic();
+        kid = objectCreator.createKid();
 
         engine.addSystem(new PlayerInputSystem(gameSession));
         engine.addSystem(new BubbleCreatorSystem(entityFactory,gameSession));
@@ -65,57 +71,59 @@ public class GameScreen implements Screen {
     @Override
     public void render(float delta) {
         ScreenUtils.clear(0,0,0,1);
-        testNetwork();
-        if(Gdx.input.isKeyJustPressed(Input.Keys.K))
-        {
-            gameSession.changePlayer();
-        }
+
+        handleNetwork();
+
+        if(networkSync != null) networkSync.beforeUpdate();
 
         gameSession.updateTime(delta);
         engine.update(delta);
 
         renderSystem.getViewport().apply();
         debugRenderer.render(physicSystem.getWorld(),renderSystem.getCamera().combined);
+
+        if(networkSync != null) networkSync.afterUpdate(delta);
     }
 
-    private void testNetwork()
+    private void handleNetwork()
     {
-        if(network == null)
-        {
-            if(Gdx.input.isKeyJustPressed(Input.Keys.F5))
-            {
-                network = LanConnection.host(54555);
-                Gdx.graphics.setTitle("Host: Waiting for client...");
-            }
-            else if(Gdx.input.isKeyJustPressed(Input.Keys.F6))
-            {
-                network = LanConnection.join("10.0.0.35", 54555);
-                Gdx.graphics.setTitle("Client: larping...");
-            }
+        if(network != null) return;
 
-            return;
+        if(Gdx.input.isKeyJustPressed(Input.Keys.F5))
+        {
+            startMultiplayer(true);
+        }
+        else if(Gdx.input.isKeyJustPressed(Input.Keys.F6))
+        {
+            startMultiplayer(false);
+        }
+    }
+
+    private void startMultiplayer(boolean host)
+    {
+        Gdx.graphics.setTitle(host ? "Overthink - HOST" : "Overthink - CLIENT");
+        if(host)
+        {
+            gameSession.localPlayerId = 1;
+            network = LanConnection.host(54555);
+        }
+        else
+        {
+            gameSession.localPlayerId = 0;
+            network = LanConnection.join("10.0.0.35", 54555);
         }
 
-        if(network.getError() != null)
+        networkSync = new PlayerNetworkSync(network, logic, sense, host);
+
+        engine.getSystem(BubbleCreatorSystem.class).setProcessing(false);
+        engine.getSystem(BubbleFollowSystem.class).setProcessing(false);
+        engine.getSystem(InteractSystem.class).setProcessing(false);
+
+        if(!host)
         {
-            Gdx.graphics.setTitle(network.getError());
-            return;
-        }
-
-        if(network.isConnected() && !testSent)
-        {
-            network.send("NABER");
-            testSent = true;
-
-            Gdx.graphics.setTitle("Connected!");
-        }
-
-        String message;
-
-        while((message = network.receive()) != null)
-        {
-            Gdx.app.log("NETWORK", message);
-            Gdx.graphics.setTitle("Received: "+ message);
+            engine.getSystem(MovementSystem.class).setProcessing(false);
+            engine.getSystem(PhysicSystem.class).setProcessing(false);
+            engine.getSystem(PhysicSyncSystem.class).setProcessing(false);
         }
     }
 
