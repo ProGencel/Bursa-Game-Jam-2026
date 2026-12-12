@@ -89,7 +89,7 @@ public class GameScreen implements Screen {
             }
             else if(Gdx.input.isKeyJustPressed(Input.Keys.F6))
             {
-                network = LanConnection.join("192.168.56.1", 54555);
+                network = LanConnection.join("10.0.0.35", 54555);
                 Gdx.graphics.setTitle("Client: larping...");
             }
 
