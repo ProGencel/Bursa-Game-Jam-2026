@@ -13,7 +13,7 @@ public class ObjectCreator {
         this.factory = factory;
     }
 
-    public Entity createSleepy()
+    public Entity createKid()
     {
         Entity e = new Entity();
         for(TiledMapReader.MapTileObject m : mapReader.findTileObjectsByLayer("StaticObjects"))
@@ -21,7 +21,7 @@ public class ObjectCreator {
             String type = m.getString("type","");
             switch (type)
             {
-                case "sleepy" -> e = factory.createSleepy(m);
+                case "kid" -> e = factory.createKid(m);
             }
         }
         return e;

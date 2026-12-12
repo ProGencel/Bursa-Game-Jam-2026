@@ -7,6 +7,7 @@ import com.badlogic.ashley.systems.IteratingSystem;
 import com.kitswiki.overthink.GameSession;
 import com.kitswiki.overthink.components.BodyComponent;
 import com.kitswiki.overthink.components.InputComponent;
+import com.kitswiki.overthink.components.LogicComponent;
 
 public class MovementSystem extends IteratingSystem {
 
@@ -16,7 +17,7 @@ public class MovementSystem extends IteratingSystem {
     private final GameSession gameSession;
 
     public MovementSystem(GameSession gameSession) {
-        super(Family.all(InputComponent.class, BodyComponent.class).get());
+        super(Family.all(InputComponent.class, BodyComponent.class, LogicComponent.class).get());
         this.gameSession = gameSession;
     }
 

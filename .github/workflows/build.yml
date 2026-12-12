@@ -1,0 +1,48 @@
+name: Overthink Auto Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: overthink-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Build Windows Game
+        run: .\gradlew.bat lwjgl3:packageWinX64
+
+      - name: Prepare ZIP
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem lwjgl3/build/construo/dist -Filter *.zip)
+          if ($files.Count -ne 1) {
+            throw "Expected exactly one Windows ZIP"
+          }
+          Copy-Item $files[0].FullName Overthink.zip
+
+      - name: Publish Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT" Overthink.zip --target "$env:GITHUB_SHA" --title "Build $env:GITHUB_RUN_NUMBER" --latest

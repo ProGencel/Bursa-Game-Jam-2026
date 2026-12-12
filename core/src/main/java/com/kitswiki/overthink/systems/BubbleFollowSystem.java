@@ -53,62 +53,9 @@ public class BubbleFollowSystem extends IteratingSystem {
             return;
         }
 
-        float time = gameSession.getElapsedTime();
         float speed = b.speed;
 
         bubb.dir.set(steeringAcceleration.linear).nor();
-
-        switch(bubb.type)
-        {
-            case 1 -> {
-                // Dalgalanan bubble
-                bubb.dir.rotateDeg(MathUtils.sin(time * 5f) * 45f);
-                speed += 0.7f;
-            }
-            case 2 -> {
-                // Keskin zigzag
-                bubb.dir.rotateDeg(Math.signum(MathUtils.sin(time * 4f)) * 45f);
-                speed += 0.8f;
-            }
-            case 3 -> {
-                // Sarhoş bubble
-                float angle = MathUtils.sin(time * 3f) * 40f + MathUtils.sin(time * 7f) * 30f;
-                bubb.dir.rotateDeg(angle);
-                speed += 0.5f;
-            }
-            case 4 -> {
-                // Spiral bubble
-                bubb.dir.rotateDeg(60f);
-                speed += 1f;
-            }
-            case 5 -> {
-                // Durup aniden saldıran bubble
-                speed *= time % 1.5f < 0.7f ? 0f : 1.8f;
-            }
-            case 6 -> {
-                // Sürekli hızlanıp yavaşlayan bubble
-                speed *= 1f + MathUtils.sin(time * 4f) * 0.5f;
-            }
-            case 7 -> {
-                // İleri geri hareket eden bubble
-                speed *= 0.75f + MathUtils.sin(time * 4f) * 0.95f;
-            }
-            case 8 -> {
-                // Sleepy'ye yaklaşınca çıldıran bubble
-                float distance = b.body.getPosition().dst(target.getPosition());
-
-                if(distance < 3f)
-                {
-                    bubb.dir.rotateDeg(MathUtils.sin(time * 12f) * 55f);
-                    speed *= 1.6f;
-                }
-            }
-            case 9 -> {
-                // Dalgalanan spiral bubble
-                bubb.dir.rotateDeg(52f + MathUtils.sin(time * 5f) * 35f);
-                speed *= 1.2f + MathUtils.sin(time * 4f) * 0.4f;
-            }
-        }
 
         b.body.setLinearVelocity(bubb.dir.x * speed, bubb.dir.y * speed);
     }

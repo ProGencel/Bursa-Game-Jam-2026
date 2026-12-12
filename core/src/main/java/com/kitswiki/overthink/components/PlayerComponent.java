@@ -1,9 +1,12 @@
 package com.kitswiki.overthink.components;
 
 import com.badlogic.ashley.core.Component;
-import com.badlogic.ashley.core.Entity;
+import com.kitswiki.overthink.enums.PlayerType;
 
 public class PlayerComponent implements Component {
-    public Entity interactTarget;
+
+    public int playerId;
+    public PlayerType playerType;
     public boolean interact;
+
 }

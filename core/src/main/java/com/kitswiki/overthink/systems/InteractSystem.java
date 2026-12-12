@@ -1,6 +1,5 @@
 package com.kitswiki.overthink.systems;
 
-
 import com.badlogic.ashley.core.ComponentMapper;
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.EntitySystem;
@@ -10,79 +9,126 @@ import com.kitswiki.overthink.components.*;
 
 public class InteractSystem extends EntitySystem {
 
-    private final ComponentMapper<PlayerComponent> p = ComponentMapper.getFor(PlayerComponent.class);
+    private final ComponentMapper<LogicComponent> l = ComponentMapper.getFor(LogicComponent.class);
+    private final ComponentMapper<SenseComponent> s = ComponentMapper.getFor(SenseComponent.class);
     private final ComponentMapper<ContactComponent> c = ComponentMapper.getFor(ContactComponent.class);
     private final ComponentMapper<InteractableComponent> i = ComponentMapper.getFor(InteractableComponent.class);
-    private final ComponentMapper<SleepyComponent> s = ComponentMapper.getFor(SleepyComponent.class);
+    private final ComponentMapper<InputComponent> in = ComponentMapper.getFor(InputComponent.class);
+    private final ComponentMapper<KidComponent> k = ComponentMapper.getFor(KidComponent.class);
+    private final ComponentMapper<BubbleComponent> b = ComponentMapper.getFor(BubbleComponent.class);
 
-    private final Entity player;
-    private final Entity sleepy;
+    private final Entity logic;
+    private final Entity sense;
+    private final Entity kid;
     private final GameSession gameSession;
 
-    public InteractSystem(Entity player, Entity sleepy, GameSession gameSession) {
-        this.player = player;
-        this.sleepy = sleepy;
+    public InteractSystem(Entity logic, Entity sense, Entity kid, GameSession gameSession) {
+        this.logic = logic;
+        this.sense = sense;
+        this.kid = kid;
         this.gameSession = gameSession;
     }
 
     @Override
     public void update(float deltaTime) {
-        PlayerComponent p = this.p.get(player);
-        SleepyComponent s = this.s.get(sleepy);
-
         if(gameSession.gameOver)
         {
             gameSession.updateTimer(deltaTime);
+
+            if(gameSession.getGameOverTimer() >= 3f)
+            {
+                Gdx.app.exit();
+            }
+
+            return;
         }
 
-        p.interactTarget = null;
-        s.interactTarget = null;
+        LogicComponent logicComp = l.get(logic);
+        SenseComponent senseComp = s.get(sense);
+        KidComponent kidComp = k.get(kid);
 
-        for(Entity e : c.get(player).touching)
+        Entity destroyedTarget = null;
+
+        kidComp.interactTarget = findInteractTarget(kid,null);
+
+        if(kidComp.interactTarget != null)
         {
-            if(i.has(e))
+            interactWKid(kidComp.interactTarget);
+        }
+
+
+        logicComp.interactTarget = findInteractTarget(logic, null);
+
+        if(logicComp.interactTarget != null && in.get(logic).interact)
+        {
+            if(interactWLogic(logicComp.interactTarget))
             {
-                p.interactTarget = e;
-                break;
+                destroyedTarget = logicComp.interactTarget;
+                logicComp.interactTarget = null;
             }
         }
 
-        for(Entity e : c.get(sleepy).touching)
+        senseComp.interactTarget = findInteractTarget(sense, destroyedTarget);
+
+        if(senseComp.interactTarget != null)
         {
-            if(i.has(e))
+            interactWSense(senseComp.interactTarget);
+        }
+    }
+
+    private Entity findInteractTarget(Entity entity, Entity ignored)
+    {
+        for(Entity e : c.get(entity).touching)
+        {
+            if(e != ignored && i.has(e))
             {
-                s.interactTarget = e;
-                break;
+                return e;
             }
         }
 
-        if(p.interactTarget != null && p.interact)
-        {
-            interactWPlayer(p.interactTarget);
-        }
-
-        if(s.interactTarget != null)
-        {
-            interactWSleepy(s.interactTarget);
-        }
-
+        return null;
     }
 
-    public void interactWPlayer(Entity target)
+    private void interactWKid(Entity target)
     {
-        InteractableComponent i = this.i.get(target);
-        switch (i.interactType)
+        InteractableComponent interactable = i.get(target);
+
+        switch(interactable.interactType)
         {
-            case DESTROY -> interactDestroy(target);
+            case DESTROY -> {
+                endGame();
+            }
         }
     }
 
-    public void interactWSleepy(Entity target)
+    private boolean interactWLogic(Entity target)
     {
-        InteractableComponent i = this.i.get(target);
-        switch (i.interactType)
+        InteractableComponent interactable = i.get(target);
+
+        switch(interactable.interactType)
         {
-            case DESTROY -> endGame();//bu mimari hic moduler degil jam oldugu icin bu sekilde yaptik
+            case DESTROY -> {
+                interactDestroy(target);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void interactWSense(Entity target)
+    {
+        InteractableComponent interactable = i.get(target);
+        BubbleComponent bubb = this.b.get(target);
+
+        switch(interactable.interactType)
+        {
+            case DESTROY -> {
+                if(!bubb.isCanDestroyable)
+                {
+                    bubb.isCanDestroyable = true;
+                }
+            }
         }
     }
 
@@ -95,9 +141,5 @@ public class InteractSystem extends EntitySystem {
     private void endGame()
     {
         gameSession.gameOver = true;
-        if(gameSession.getGameOverTimer() > 3f)
-        {
-            Gdx.app.exit();
-        }
     }
 }

@@ -12,6 +12,7 @@ import com.badlogic.gdx.utils.Array;
 import com.kitswiki.overthink.GameSession;
 import com.kitswiki.overthink.components.*;
 import com.kitswiki.overthink.enums.InteractType;
+import com.kitswiki.overthink.enums.PlayerType;
 import com.kitswiki.overthink.map.TiledMapReader;
 
 public class EntityFactory {
@@ -29,72 +30,72 @@ public class EntityFactory {
         this.world = world;
     }
 
-    public Entity createPlayer()
+    public Entity createLogic()
     {
         Entity e = engine.createEntity();
 
         TransformComponent t = engine.createComponent(TransformComponent.class);
-        t.position = mapReader.findPointByName("Points","player_spawn_point");
+        t.position = mapReader.findPointByName("Points","logic_spawn_point");
 
         TextureComponent tex = engine.createComponent(TextureComponent.class);
-        tex.region = atlas.findRegion("elif");
+        tex.region = atlas.findRegion("logic");
 
         BodyComponent b = engine.createComponent(BodyComponent.class);
         b.body = handleBodyForDynamicCircle(t.position,0.1f,0.8f,true);
         b.speed = 4.2f;
         b.body.setUserData(e);
 
+        PlayerComponent p = engine.createComponent(PlayerComponent.class);
+        p.playerId = 0;
+        p.playerType = PlayerType.LOGIC;
+
         e.add(t);
         e.add(tex);
         e.add(new InputComponent());
-        e.add(new PlayerComponent());
+        e.add(new LogicComponent());
         e.add(new ContactComponent());
         e.add(b);
+        e.add(p);
         engine.addEntity(e);
 
         return e;
     }
 
-    public Entity createBubble()
+    public Entity createSense()
     {
         Entity e = engine.createEntity();
 
-        TextureComponent tex = engine.createComponent(TextureComponent.class);
-        switch (MathUtils.random(4))
-        {
-            case 0 -> tex.region = atlas.findRegion("memoli");
-            case 1 -> tex.region = atlas.findRegion("yigit");
-            case 2 -> tex.region = atlas.findRegion("yusuf");
-            case 3 -> tex.region = atlas.findRegion("abdu");
-            case 4 -> tex.region = atlas.findRegion("beratalihan");
-        }
-
         TransformComponent t = engine.createComponent(TransformComponent.class);
-        t.position = getRandomPositionForBubbles();
+        t.position = mapReader.findPointByName("Points","sense_spawn_point");
+
+        TextureComponent tex = engine.createComponent(TextureComponent.class);
+        tex.region = atlas.findRegion("sense");
 
         BodyComponent b = engine.createComponent(BodyComponent.class);
-        b.body = handleBodyForDynamicCircle(t.position,0.2f,0.8f);
+        b.body = handleBodyForDynamicCircle(t.position,0.1f,0.8f,true);
+        b.speed = 4.2f;
         b.body.setUserData(e);
 
-        InteractableComponent i = engine.createComponent(InteractableComponent.class);
-        i.interactType = InteractType.DESTROY;
+        PlayerComponent p = engine.createComponent(PlayerComponent.class);
+        p.playerId = 1;
+        p.playerType = PlayerType.LOGIC;
 
-        BubbleComponent bubb = engine.createComponent(BubbleComponent.class);
-        bubb.type = MathUtils.random(9);
-//        bubb.type = 6;
+        SenseComponent s = engine.createComponent(SenseComponent.class);
 
-        e.add(tex);
         e.add(t);
+        e.add(tex);
+        e.add(new InputComponent());
+        e.add(new LogicComponent());
+        e.add(new ContactComponent());
         e.add(b);
-        e.add(i);
-        e.add(bubb);
-
+        e.add(p);
+        e.add(s);
         engine.addEntity(e);
 
         return e;
     }
 
-    public Entity createSleepy(TiledMapReader.MapTileObject mapObject)
+    public Entity createKid(TiledMapReader.MapTileObject mapObject)
     {
         Entity e = engine.createEntity();
 
@@ -117,7 +118,37 @@ public class EntityFactory {
         e.add(tex);
         e.add(b);
         e.add(engine.createComponent(ContactComponent.class));
-        e.add(engine.createComponent(SleepyComponent.class));
+        e.add(engine.createComponent(KidComponent.class));
+
+        engine.addEntity(e);
+
+        return e;
+    }
+
+    public Entity createBubble()
+    {
+        Entity e = engine.createEntity();
+
+        TextureComponent tex = engine.createComponent(TextureComponent.class);
+        tex.region = atlas.findRegion("bubble");
+
+        TransformComponent t = engine.createComponent(TransformComponent.class);
+        t.position = getRandomPositionForBubbles();
+
+        BodyComponent b = engine.createComponent(BodyComponent.class);
+        b.body = handleBodyForDynamicCircle(t.position,0.2f,0.8f);
+        b.body.setUserData(e);
+
+        InteractableComponent i = engine.createComponent(InteractableComponent.class);
+        i.interactType = InteractType.DESTROY;
+
+        BubbleComponent bubb = engine.createComponent(BubbleComponent.class);
+
+        e.add(tex);
+        e.add(t);
+        e.add(b);
+        e.add(i);
+        e.add(bubb);
 
         engine.addEntity(e);
 
@@ -184,8 +215,8 @@ public class EntityFactory {
     {
         Array<TiledMapReader.MapShape> shapes = mapTileObject.shapes;
 
-        float width = 1f;  // mapTileObject.width;
-        float height = 2f; // mapTileObject.height; todo duzelt
+        float width = mapTileObject.width;
+        float height = mapTileObject.height;
 
         float halfW = width / 2f;
         float halfH = height / 2f;

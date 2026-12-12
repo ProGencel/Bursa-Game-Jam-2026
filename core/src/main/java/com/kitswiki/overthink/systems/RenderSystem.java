@@ -78,14 +78,12 @@ public class RenderSystem extends IteratingSystem {
         TextureComponent tex = this.tex.get(entity);
         TransformComponent t = this.t.get(entity);
 
-//        float w = tex.region.getRegionWidth() * UNIT_SCALE;
-//        float h = tex.region.getRegionHeight() * UNIT_SCALE;
-        float w = 1;
-        float h = 2;
+        float w = tex.region.getRegionWidth() * UNIT_SCALE;
+        float h = tex.region.getRegionHeight() * UNIT_SCALE;
         float x = t.position.x - w/2;
         float y = t.position.y - h/2f;
 
-        batch.draw(tex.region,x,y,w,h);//TODO prototipten sonra burayi duzelt
+        batch.draw(tex.region,x,y,w,h);
 
     }
 

@@ -7,4 +7,5 @@ public class InputComponent implements Component {
 
     public Vector2 dir = new Vector2();
 
+    public boolean interact;
 }

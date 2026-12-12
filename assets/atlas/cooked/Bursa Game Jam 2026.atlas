@@ -1,19 +1,9 @@
 Bursa Game Jam 2026.png
-size:4096,2048
+size:128,64
 repeat:none
-abdu
-bounds:1204,302,1196,1600
-memoli
-bounds:2402,2,366,299
-yigit
-bounds:2402,303,899,1599
-yusuf
-bounds:2,302,1200,1600
-
-Bursa Game Jam 20262.png
-size:4096,2048
-repeat:none
-beratalihan
-bounds:2,2,2048,1538
-elif
-bounds:2052,177,1154,1363
+bubble
+bounds:36,2,32,48
+logic
+bounds:70,2,32,48
+sense
+bounds:2,2,32,48

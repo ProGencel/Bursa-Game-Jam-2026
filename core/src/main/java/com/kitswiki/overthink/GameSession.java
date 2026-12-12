@@ -9,6 +9,7 @@ public class GameSession {
     private float gameOverTimer;
     public boolean gameOver = false;
     public int destroyedBubbles = 0;
+    public int localPlayerId = 0;
 
     public float getElapsedTime() {
         return elapsedTime;

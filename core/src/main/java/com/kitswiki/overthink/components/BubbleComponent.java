@@ -6,6 +6,6 @@ import com.badlogic.gdx.math.Vector2;
 public class BubbleComponent implements Component {
 
     public Vector2 dir = new Vector2();
-    public int type = 0;
+    public boolean isCanDestroyable = false;
 
 }

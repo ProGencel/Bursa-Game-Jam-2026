@@ -42,17 +42,18 @@ public class GameScreen implements Screen {
     @Override
     public void show() {
 
-        Entity sleepy = objectCreator.createSleepy();
-        Entity player = entityFactory.createPlayer();
+        Entity sense = entityFactory.createSense();
+        Entity logic = entityFactory.createLogic();
+        Entity kid = objectCreator.createKid();
 
-        engine.addSystem(new PlayerInputSystem());
+        engine.addSystem(new PlayerInputSystem(gameSession));
         engine.addSystem(new BubbleCreatorSystem(entityFactory,gameSession));
         engine.addSystem(new MovementSystem(gameSession));
-        engine.addSystem(new BubbleFollowSystem(sleepy,gameSession));
+        engine.addSystem(new BubbleFollowSystem(kid,gameSession));
         engine.addSystem(physicSystem);
         engine.addSystem(new PhysicSyncSystem());
         engine.addSystem(renderSystem);
-        engine.addSystem(new InteractSystem(player,sleepy,gameSession));
+        engine.addSystem(new InteractSystem(logic,sense,kid,gameSession));
     }
 
     @Override
@@ -63,7 +64,7 @@ public class GameScreen implements Screen {
         engine.update(delta);
 
         renderSystem.getViewport().apply();
-     //   debugRenderer.render(physicSystem.getWorld(),renderSystem.getCamera().combined);
+        debugRenderer.render(physicSystem.getWorld(),renderSystem.getCamera().combined);
     }
 
     @Override
