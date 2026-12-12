@@ -22,6 +22,11 @@ public class GameSession {
         }
     }
 
+    public void changePlayer()
+    {
+        localPlayerId = localPlayerId == 0 ? 1 : 0;
+    }
+
     public void updateTimer(float delta)
     {
         gameOverTimer += delta;
