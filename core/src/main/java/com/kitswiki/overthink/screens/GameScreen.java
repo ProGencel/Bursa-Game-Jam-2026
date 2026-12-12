@@ -2,6 +2,8 @@ package com.kitswiki.overthink.screens;
 
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.PooledEngine;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.physics.box2d.Box2DDebugRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
@@ -59,6 +61,11 @@ public class GameScreen implements Screen {
     @Override
     public void render(float delta) {
         ScreenUtils.clear(0,0,0,1);
+
+        if(Gdx.input.isKeyJustPressed(Input.Keys.K))
+        {
+            gameSession.changePlayer();
+        }
 
         gameSession.updateTime(delta);
         engine.update(delta);

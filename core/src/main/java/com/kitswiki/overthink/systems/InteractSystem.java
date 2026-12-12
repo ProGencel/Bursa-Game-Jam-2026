@@ -6,6 +6,7 @@ import com.badlogic.ashley.core.EntitySystem;
 import com.badlogic.gdx.Gdx;
 import com.kitswiki.overthink.GameSession;
 import com.kitswiki.overthink.components.*;
+import com.kitswiki.overthink.enums.InteractType;
 
 public class InteractSystem extends EntitySystem {
 
@@ -47,43 +48,45 @@ public class InteractSystem extends EntitySystem {
         SenseComponent senseComp = s.get(sense);
         KidComponent kidComp = k.get(kid);
 
-        Entity destroyedTarget = null;
-
-        kidComp.interactTarget = findInteractTarget(kid,null);
+        kidComp.interactTarget = findInteractTarget(kid);
 
         if(kidComp.interactTarget != null)
         {
             interactWKid(kidComp.interactTarget);
+            return;
         }
 
-
-        logicComp.interactTarget = findInteractTarget(logic, null);
+        logicComp.interactTarget = findInteractTarget(logic);
 
         if(logicComp.interactTarget != null && in.get(logic).interact)
         {
-            if(interactWLogic(logicComp.interactTarget))
-            {
-                destroyedTarget = logicComp.interactTarget;
-                logicComp.interactTarget = null;
-            }
+            interactWLogic(logicComp.interactTarget);
         }
 
-        senseComp.interactTarget = findInteractTarget(sense, destroyedTarget);
+        senseComp.interactTarget = findInteractTarget(sense);
 
         if(senseComp.interactTarget != null)
         {
             interactWSense(senseComp.interactTarget);
+            senseComp.interactTarget = null;
         }
     }
 
-    private Entity findInteractTarget(Entity entity, Entity ignored)
+    private Entity findInteractTarget(Entity entity)
     {
         for(Entity e : c.get(entity).touching)
         {
-            if(e != ignored && i.has(e))
-            {
-                return e;
-            }
+            if(!i.has(e) || !b.has(e) || e.isScheduledForRemoval()) continue;
+
+            if(i.get(e).interactType != InteractType.DESTROY) continue;
+
+            BubbleComponent bubble = b.get(e);
+
+            if(entity == logic && bubble.isCanDestroyable) continue;
+
+            if(entity == sense && !bubble.isCanDestroyable) continue;
+
+            return e;
         }
 
         return null;
@@ -91,45 +94,17 @@ public class InteractSystem extends EntitySystem {
 
     private void interactWKid(Entity target)
     {
-        InteractableComponent interactable = i.get(target);
-
-        switch(interactable.interactType)
-        {
-            case DESTROY -> {
-                endGame();
-            }
-        }
+        endGame();
     }
 
-    private boolean interactWLogic(Entity target)
+    private void interactWLogic(Entity target)
     {
-        InteractableComponent interactable = i.get(target);
-
-        switch(interactable.interactType)
-        {
-            case DESTROY -> {
-                interactDestroy(target);
-                return true;
-            }
-        }
-
-        return false;
+        b.get(target).isCanDestroyable = true;
     }
 
     private void interactWSense(Entity target)
     {
-        InteractableComponent interactable = i.get(target);
-        BubbleComponent bubb = this.b.get(target);
-
-        switch(interactable.interactType)
-        {
-            case DESTROY -> {
-                if(!bubb.isCanDestroyable)
-                {
-                    bubb.isCanDestroyable = true;
-                }
-            }
-        }
+        interactDestroy(target);
     }
 
     private void interactDestroy(Entity entity)
