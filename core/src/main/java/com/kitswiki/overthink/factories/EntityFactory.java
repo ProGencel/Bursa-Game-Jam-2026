@@ -48,6 +48,7 @@ public class EntityFactory {
 
         e.add(t);
         e.add(tex);
+        e.add(new AnimationComponent("logic"));
         e.add(new InputComponent());
         e.add(new LogicComponent());
         e.add(new ContactComponent());
@@ -77,6 +78,7 @@ public class EntityFactory {
 
         e.add(t);
         e.add(tex);
+        e.add(new AnimationComponent("sense"));
         e.add(new InputComponent());
         e.add(new LogicComponent());
         e.add(new ContactComponent());

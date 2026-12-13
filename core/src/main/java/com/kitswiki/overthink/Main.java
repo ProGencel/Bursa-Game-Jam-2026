@@ -40,6 +40,10 @@ public class Main extends Game {
         changeScreen(new MenuScreen(this, skin));
     }
 
+    public void startSingleplayer() {
+        changeScreen(new GameScreen(this, new GameSession(assetManager, false), skin, null, false));
+    }
+
     public void startMatch(LanConnection network, boolean host) {
         changeScreen(new GameScreen(this, new GameSession(assetManager, host), skin, network, host));
     }

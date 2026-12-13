@@ -66,6 +66,7 @@ public class MenuScreen extends ScreenAdapter {
         if(pending != null) pending.close();
         pending = null;
         title("Overthink");
+        button("Singleplayer / Test Mode", game::startSingleplayer);
         button("Host Game", this::showHost);
         button("Join Game", this::showJoin);
         button("Exit", Gdx.app::exit);

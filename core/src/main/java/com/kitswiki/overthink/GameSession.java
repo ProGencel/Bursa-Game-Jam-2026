@@ -9,7 +9,7 @@ public class GameSession {
 
     public boolean gameOver;
     public int destroyedBubbles;
-    public final int localPlayerId;
+    public int localPlayerId;
 
     public GameSession(AssetManager assetManager, boolean host) {
         this.assetManager = assetManager;

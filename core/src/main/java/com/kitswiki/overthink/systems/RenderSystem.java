@@ -7,11 +7,13 @@ import com.badlogic.ashley.systems.IteratingSystem;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.kitswiki.overthink.GameSession;
+import com.kitswiki.overthink.components.AnimationComponent;
 import com.kitswiki.overthink.components.BubbleComponent;
 import com.kitswiki.overthink.components.PlayerComponent;
 import com.kitswiki.overthink.components.TextureComponent;
@@ -28,6 +30,7 @@ public class RenderSystem extends IteratingSystem {
     private final ComponentMapper<TransformComponent> t = ComponentMapper.getFor(TransformComponent.class);
     private final ComponentMapper<BubbleComponent> b = ComponentMapper.getFor(BubbleComponent.class);
     private final ComponentMapper<PlayerComponent> p = ComponentMapper.getFor(PlayerComponent.class);
+    private final ComponentMapper<AnimationComponent> a = ComponentMapper.getFor(AnimationComponent.class);
 
     private final OrthographicCamera camera = new OrthographicCamera();
     private final SpriteBatch batch = new SpriteBatch();
@@ -61,21 +64,31 @@ public class RenderSystem extends IteratingSystem {
         TransformComponent t = this.t.get(entity);
         BubbleComponent bubble = b.get(entity);
         PlayerComponent player = p.get(entity);
+        AnimationComponent animation = a.get(entity);
 
-        float w = tex.region.getRegionWidth() * UNIT_SCALE;
-        float h = tex.region.getRegionHeight() * UNIT_SCALE;
+        TextureRegion region = tex.region;
+        boolean facingLeft = player != null && player.facingLeft;
+        if(animation != null && animation.clip != null)
+        {
+            region = animation.clip.getKeyFrame(animation.time);
+            facingLeft = animation.getDirection() == AnimationComponent.Direction.LEFT;
+        }
+        if(region == null) return;
+
+        float w = region.getRegionWidth() * UNIT_SCALE;
+        float h = region.getRegionHeight() * UNIT_SCALE;
         float x = t.position.x - w / 2f;
         float y = t.position.y - h / 2f;
 
         boolean solved = bubble != null && bubble.isCanDestroyable;
         if(solved) batch.setColor(SOLVED_TINT);
-        if(player != null && player.facingLeft)
+        if(facingLeft)
         {
-            batch.draw(tex.region, x + w, y, -w, h);
+            batch.draw(region, x + w, y, -w, h);
         }
         else
         {
-            batch.draw(tex.region, x, y, w, h);
+            batch.draw(region, x, y, w, h);
         }
         if(solved) batch.setColor(Color.WHITE);
     }

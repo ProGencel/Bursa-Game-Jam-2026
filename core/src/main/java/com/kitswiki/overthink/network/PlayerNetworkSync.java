@@ -23,6 +23,7 @@ public class PlayerNetworkSync {
     private final ComponentMapper<BubbleComponent> b = ComponentMapper.getFor(BubbleComponent.class);
     private final ComponentMapper<NetworkComponent> n = ComponentMapper.getFor(NetworkComponent.class);
     private final ComponentMapper<PlayerComponent> p = ComponentMapper.getFor(PlayerComponent.class);
+    private final ComponentMapper<AnimationComponent> a = ComponentMapper.getFor(AnimationComponent.class);
 
     private final LanConnection network;
     private final Json json = new Json(JsonWriter.OutputType.json);
@@ -142,9 +143,13 @@ public class PlayerNetworkSync {
         packet.logicX = t.get(logic).position.x;
         packet.logicY = t.get(logic).position.y;
         packet.logicFacingLeft = p.get(logic).facingLeft;
+        packet.logicAnimationState = a.get(logic).getState();
+        packet.logicAnimationDirection = a.get(logic).getDirection();
         packet.senseX = t.get(sense).position.x;
         packet.senseY = t.get(sense).position.y;
         packet.senseFacingLeft = p.get(sense).facingLeft;
+        packet.senseAnimationState = a.get(sense).getState();
+        packet.senseAnimationDirection = a.get(sense).getDirection();
         packet.elapsedTime = session.getElapsedTime();
         packet.destroyedBubbles = session.destroyedBubbles;
         packet.gameOver = session.gameOver;
@@ -176,6 +181,10 @@ public class PlayerNetworkSync {
         }
         p.get(logic).facingLeft = packet.logicFacingLeft;
         p.get(sense).facingLeft = packet.senseFacingLeft;
+        if(packet.logicAnimationState != null && packet.logicAnimationDirection != null)
+            a.get(logic).setPose(packet.logicAnimationState, packet.logicAnimationDirection);
+        if(packet.senseAnimationState != null && packet.senseAnimationDirection != null)
+            a.get(sense).setPose(packet.senseAnimationState, packet.senseAnimationDirection);
         session.applySnapshot(packet.elapsedTime, packet.destroyedBubbles, packet.gameOver);
 
         snapshotNumber++;

@@ -1,5 +1,6 @@
 package com.kitswiki.overthink.screens;
 
+import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.PooledEngine;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -13,6 +14,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.kitswiki.overthink.GameSession;
 import com.kitswiki.overthink.Main;
+import com.kitswiki.overthink.components.InputComponent;
 import com.kitswiki.overthink.factories.EntityFactory;
 import com.kitswiki.overthink.map.ObjectCreator;
 import com.kitswiki.overthink.map.TiledMapReader;
@@ -32,10 +34,13 @@ public class GameScreen extends ScreenAdapter {
     private final LanConnection network;
     private final PlayerNetworkSync networkSync;
     private final boolean host;
+    private final Entity logic;
+    private final Entity sense;
 
     private final Stage stage = new Stage(new FitViewport(640, 480));
     private final Label stats;
     private final Label connection;
+    private final Label controls;
     private final Label result;
     private final Label finalStats;
     private final Table overlay;
@@ -49,17 +54,18 @@ public class GameScreen extends ScreenAdapter {
         var mapReader = new TiledMapReader(gameSession.getAssetManager().get("tiled/world.tmx"));
         renderSystem = new RenderSystem(gameSession, mapReader);
 
-        if(host) Box2D.init();
-        physicSystem = host ? new PhysicSystem() : null;
-        var factory = new EntityFactory(engine, gameSession, mapReader, host ? physicSystem.getWorld() : null);
+        boolean simulateLocally = host || network == null;
+        if(simulateLocally) Box2D.init();
+        physicSystem = simulateLocally ? new PhysicSystem() : null;
+        var factory = new EntityFactory(engine, gameSession, mapReader, simulateLocally ? physicSystem.getWorld() : null);
 
-        var sense = factory.createSense();
-        var logic = factory.createLogic();
+        sense = factory.createSense();
+        logic = factory.createLogic();
         var kid = new ObjectCreator(mapReader, factory).createKid();
-        networkSync = new PlayerNetworkSync(network, engine, factory, gameSession, logic, sense, host);
+        networkSync = network == null ? null : new PlayerNetworkSync(network, engine, factory, gameSession, logic, sense, host);
 
         engine.addSystem(new PlayerInputSystem(gameSession));
-        if(host)
+        if(simulateLocally)
         {
             engine.addSystem(new MovementSystem());
             engine.addSystem(new ShootingFireSystem(factory));
@@ -71,6 +77,7 @@ public class GameScreen extends ScreenAdapter {
             engine.addSystem(new BulletSystem(gameSession));
         }
 
+        engine.addSystem(new AnimationSystem(gameSession.getAssetManager().get("atlas/cooked/Bursa Game Jam 2026.atlas")));
         engine.addSystem(renderSystem);
         renderSystem.setProcessing(false);
 
@@ -87,8 +94,9 @@ public class GameScreen extends ScreenAdapter {
         connection = new Label("", skin);
         hud.add(stats);
         hud.add(connection).padRight(0).row();
-        hud.add(new Label(host ? "Sense  |  WASD Move  |  E Fire while moving"
-                               : "Logic  |  WASD Move  |  E Solve a nearby Bubble", skin)).colspan(2);
+        controls = new Label("", skin);
+        hud.add(controls).colspan(2);
+        updateControls();
         root.add(hud).growX();
 
         Table center = new Table();
@@ -132,31 +140,42 @@ public class GameScreen extends ScreenAdapter {
             return;
         }
 
-        networkSync.beforeUpdate(delta);
-        if(network.isConnected())
+        if(networkSync != null) networkSync.beforeUpdate(delta);
+        if(!gameSession.gameOver && (network == null || network.isConnected()))
         {
-            if(!gameSession.gameOver)
-            {
-                if(host) gameSession.updateTime(delta);
-                engine.update(delta);
-            }
-
-            networkSync.afterUpdate(delta);
+            if(network == null && Gdx.input.isKeyJustPressed(Input.Keys.K)) switchPlayer();
+            if(physicSystem != null) gameSession.updateTime(delta);
+            engine.update(delta);
         }
+        if(networkSync != null) networkSync.afterUpdate(delta);
 
         ScreenUtils.clear(0, 0, 0, 1);
         renderSystem.update(delta);
         drawHud(delta);
     }
 
+    private void switchPlayer() {
+        InputComponent previous = (gameSession.localPlayerId == 0 ? logic : sense).getComponent(InputComponent.class);
+        previous.dir.setZero();
+        previous.interact = false;
+        gameSession.localPlayerId = 1 - gameSession.localPlayerId;
+        updateControls();
+    }
+
+    private void updateControls() {
+        String roleControls = gameSession.localPlayerId == 0 ? "Logic  |  WASD Move  |  E Solve a nearby Bubble"
+                                                             : "Sense  |  WASD Move  |  E Fire while moving";
+        controls.setText(network == null ? roleControls + "  |  K Switch" : roleControls);
+    }
+
     private void drawHud(float delta) {
         int seconds = (int) gameSession.getElapsedTime();
         String time = String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
         stats.setText(time + "  |  Bubbles defeated: " + gameSession.destroyedBubbles);
-        connection.setText(network.isConnected() ? (host || networkSync.hasReceivedSnapshot() ? "LAN connected" : "Syncing...")
+        connection.setText(network == null ? "Test Mode" : network.isConnected() ? (host || networkSync.hasReceivedSnapshot() ? "LAN connected" : "Syncing...")
                                                  : "LAN disconnected");
 
-        if(gameSession.gameOver || !network.isConnected())
+        if(gameSession.gameOver || (network != null && !network.isConnected()))
         {
             overlay.setVisible(true);
             result.setText(gameSession.gameOver ? "Game Over" : "Connection lost");
@@ -176,7 +195,7 @@ public class GameScreen extends ScreenAdapter {
 
     @Override
     public void dispose() {
-        network.close();
+        if(network != null) network.close();
         engine.removeAllEntities();
         engine.removeAllSystems();
         if(physicSystem != null) physicSystem.getWorld().dispose();
