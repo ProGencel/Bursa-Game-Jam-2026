@@ -31,6 +31,7 @@ public class TiledMapReader {
     {
         Array<MapShape> mapShapes = new Array<>();
         MapLayer mapLayer = layers.get(layer);
+        if(mapLayer == null) return mapShapes;
         for(MapObject m : mapLayer.getObjects().getByType(type))
         {
             mapShapes.add(toShape(m,0,0));
@@ -124,6 +125,16 @@ public class TiledMapReader {
         if (obj instanceof EllipseMapObject) {
             Ellipse e = ((EllipseMapObject) obj).getEllipse();
             return new MapShape(MapShape.Type.ELLIPSE, scaledRect(e.x + offX, e.y + offY, e.width, e.height), null, props);
+        }
+
+        if (obj instanceof PolylineMapObject) {
+            float[] vertices = ((PolylineMapObject) obj).getPolyline().getTransformedVertices().clone();
+            for(int i = 0; i < vertices.length; i += 2)
+            {
+                vertices[i] = (vertices[i] + offX) * scale;
+                vertices[i + 1] = (vertices[i + 1] + offY) * scale;
+            }
+            return new MapShape(MapShape.Type.POLYLINE, null, vertices, props);
         }
 
         return null;

@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.maps.objects.RectangleMapObject;
+import com.badlogic.gdx.maps.objects.PolylineMapObject;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
@@ -46,6 +47,56 @@ public class EntityFactory {
         bulletRegion = atlas.findRegion("bullet");
         this.session = gameSession;
         this.spawnAreas = mapReader.findMapShapesByLayerAndType("BubbleSpawnPoints", RectangleMapObject.class);
+    }
+
+    public void createMapCollisions() {
+        if(world == null) return;
+
+        PolygonShape box = new PolygonShape();
+        try {
+            FixtureDef fixture = new FixtureDef();
+            fixture.shape = box;
+            fixture.filter.maskBits = PLAYER_COLLISION;
+            for(var hitbox : mapReader.findMapShapesByLayerAndType("collisions", RectangleMapObject.class))
+            {
+                Rectangle bounds = hitbox.bounds;
+                if(bounds.width <= 0f || bounds.height <= 0f) continue;
+
+                float halfWidth = bounds.width / 2f;
+                float halfHeight = bounds.height / 2f;
+                BodyDef body = new BodyDef();
+                body.type = BodyDef.BodyType.StaticBody;
+                // Tiled rotates rectangles clockwise around their top-left corner.
+                body.position.set(bounds.x, bounds.y + bounds.height);
+                body.angle = -hitbox.getFloat("rotation", 0f) * MathUtils.degreesToRadians;
+                box.setAsBox(halfWidth, halfHeight, new Vector2(halfWidth, -halfHeight), 0f);
+                world.createBody(body).createFixture(fixture);
+            }
+        } finally {
+            box.dispose();
+        }
+
+        // Separate two-sided edges keep the line open and block players from either side.
+        EdgeShape edge = new EdgeShape();
+        try {
+            FixtureDef fixture = new FixtureDef();
+            fixture.shape = edge;
+            fixture.filter.maskBits = PLAYER_COLLISION;
+            for(var hitbox : mapReader.findMapShapesByLayerAndType("collisions", PolylineMapObject.class))
+            {
+                Body body = null;
+                float[] points = hitbox.vertices;
+                for(int i = 2; i < points.length; i += 2)
+                {
+                    if(Vector2.dst2(points[i - 2], points[i - 1], points[i], points[i + 1]) < 0.000025f) continue;
+                    if(body == null) body = world.createBody(new BodyDef());
+                    edge.set(points[i - 2], points[i - 1], points[i], points[i + 1]);
+                    body.createFixture(fixture);
+                }
+            }
+        } finally {
+            edge.dispose();
+        }
     }
 
     public Entity createLogic()

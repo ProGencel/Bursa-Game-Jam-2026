@@ -72,10 +72,11 @@ public class GameScreen extends ScreenAdapter {
         physicSystem = simulateLocally ? new PhysicSystem() : null;
         var factory = new EntityFactory(engine, gameSession, mapReader, simulateLocally ? physicSystem.getWorld() : null);
 
+        factory.createMapCollisions();
         sense = factory.createSense();
         logic = factory.createLogic();
         var kid = new ObjectCreator(mapReader, factory).createKid();
-        renderSystem = new RenderSystem(gameSession, skin.get("pixel", Texture.class), kid, logic, sense);
+        renderSystem = new RenderSystem(gameSession, skin.get("pixel", Texture.class), kid);
         networkSync = network == null ? null : new PlayerNetworkSync(network, engine, factory, gameSession, logic, sense, host);
 
         playerInput = new PlayerInputSystem(gameSession, renderSystem);

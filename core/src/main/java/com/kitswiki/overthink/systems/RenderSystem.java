@@ -32,13 +32,11 @@ public class RenderSystem extends IteratingSystem {
     private static final Color CORAL = Color.valueOf("ff9296");
     private static final float WORLD_WIDTH = 36f;
     private static final float WORLD_HEIGHT = 24f;
-    private static final float CAMERA_ZOOM = 1f / 1.2f;
+    private static final float CAMERA_ZOOM = 1f / (1.2f * 1.15f);
     private static final int MAX_CAPTIONS = 7;
 
     private final GameSession session;
     private final Entity kid;
-    private final Entity logic;
-    private final Entity sense;
     private final OrthographicCamera camera = new OrthographicCamera();
     private final SpriteBatch batch = new SpriteBatch();
     private final Viewport viewport = new FitViewport(WORLD_WIDTH, WORLD_HEIGHT, camera);
@@ -51,16 +49,13 @@ public class RenderSystem extends IteratingSystem {
     private final TextureRegion markedThought;
     private final Array<Effect> effects = new Array<>();
     private final Array<Entity> thoughts = new Array<>();
-    private float shake;
     private float visualTime;
     private int captionCount;
 
-    public RenderSystem(GameSession session, Texture pixel, Entity kid, Entity logic, Entity sense) {
+    public RenderSystem(GameSession session, Texture pixel, Entity kid) {
         super(Family.all(TextureComponent.class, TransformComponent.class).get());
         this.session = session;
         this.kid = kid;
-        this.logic = logic;
-        this.sense = sense;
         this.pixel = pixel;
         markedThought = new TextureRegion(session.getAssetManager().get("dream/thought_solved.png", Texture.class));
         TiledMap map = session.getAssetManager().get("tiled/world.tmx");
@@ -74,7 +69,6 @@ public class RenderSystem extends IteratingSystem {
     }
 
     public void onEvent(DreamEvent event) {
-        if(event.type == GameSession.EventType.HIT) shake = 0.24f;
         if(event.type == GameSession.EventType.SHOT || event.type == GameSession.EventType.SOLVE
             || event.type == GameSession.EventType.POP || event.type == GameSession.EventType.HIT)
             effects.add(new Effect(event));
@@ -83,15 +77,7 @@ public class RenderSystem extends IteratingSystem {
     @Override
     public void update(float deltaTime) {
         visualTime += deltaTime;
-        var focus = (session.localPlayerId == 0 ? logic : sense).getComponent(TransformComponent.class).position;
-        camera.position.set(cameraAxis(focus.x, WORLD_WIDTH), cameraAxis(focus.y, WORLD_HEIGHT), 0f);
         viewport.apply();
-        if(shake > 0f)
-        {
-            camera.position.add(MathUtils.sin(visualTime * 124f) * shake * 0.6f,
-                                MathUtils.cos(visualTime * 91f) * shake * 0.35f, 0f);
-            camera.update();
-        }
         mapRenderer.setView(camera);
         mapRenderer.render();
 
@@ -111,15 +97,6 @@ public class RenderSystem extends IteratingSystem {
         }
         batch.end();
 
-        shake = Math.max(0f, shake - deltaTime);
-    }
-
-    private float cameraAxis(float focus, float worldSize) {
-        float halfView = worldSize * CAMERA_ZOOM / 2f;
-        float middle = worldSize / 2f;
-        float offset = focus - middle;
-        float pan = Math.copySign(Math.max(0f, Math.abs(offset) - halfView * 0.65f), offset);
-        return MathUtils.clamp(middle + pan, halfView, worldSize - halfView);
     }
 
     @Override

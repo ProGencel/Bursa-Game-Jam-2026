@@ -69,7 +69,7 @@ public class MenuScreen extends ScreenAdapter {
         panel.add(intro).padBottom(15).row();
         button("Oda Kur", this::showHost);
         button("Odaya Katıl", this::showJoin);
-        button("Tek Kişilik Test", game::startSingleplayer);
+        //button("Tek Kişilik Test", game::startSingleplayer);
         button("Ayarlar", this::showSettings);
         button("Çıkış", Gdx.app::exit);
     }
