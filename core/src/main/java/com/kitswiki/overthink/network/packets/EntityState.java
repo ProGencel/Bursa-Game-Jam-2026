@@ -8,5 +8,8 @@ public class EntityState {
     public float y;
 
     public boolean bullet;
-    public boolean solved;
+    public boolean marked;
+    public int thoughtId;
+    public float bulletScale = 1f;
+    public float bulletAngle;
 }

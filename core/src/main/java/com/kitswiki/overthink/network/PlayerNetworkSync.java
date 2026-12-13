@@ -5,6 +5,7 @@ import com.badlogic.ashley.core.Engine;
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
 import com.badlogic.ashley.utils.ImmutableArray;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.Json;
@@ -45,6 +46,8 @@ public class PlayerNetworkSync {
     private int snapshotNumber;
     private long interactCount;
     private long appliedInteracts;
+    private int pendingUpgrade = -1;
+    private int pendingRound;
     private float inputAge;
 
     public PlayerNetworkSync(LanConnection network, Engine engine, EntityFactory factory, GameSession session,
@@ -73,6 +76,7 @@ public class PlayerNetworkSync {
                 receiveState(json.fromJson(PlayerStatePacket.class, message));
             }
         } catch(RuntimeException e) {
+            Gdx.app.error("LAN", "Failed to read match state", e);
             network.close();
         }
 
@@ -89,7 +93,10 @@ public class PlayerNetworkSync {
         if(!network.isConnected()) return;
 
         InputComponent input = i.get(logic);
-        if(!host && !session.gameOver && input.interact) interactCount++;
+        if(!host && !session.gameOver && !session.choosingUpgrade())
+        {
+            if(input.interact) interactCount++;
+        }
 
         sendTimer += deltaTime;
         if(sendTimer < SNAPSHOT_INTERVAL && !(host && session.gameOver && !sentGameOver)) return;
@@ -106,6 +113,8 @@ public class PlayerNetworkSync {
             packet.dirX = input.dir.x;
             packet.dirY = input.dir.y;
             packet.interactCount = interactCount;
+            packet.choiceRound = session.choiceRound();
+            if(hasPendingUpgrade()) packet.upgradeOption = pendingUpgrade;
             network.send(json.toJson(packet));
         }
     }
@@ -114,9 +123,18 @@ public class PlayerNetworkSync {
         return receivedSnapshot;
     }
 
+    public void submitUpgrade(int option) {
+        pendingUpgrade = option;
+        pendingRound = session.choiceRound();
+    }
+
+    public boolean hasPendingUpgrade() {
+        return pendingUpgrade >= 0 && session.choosingUpgrade() && pendingRound == session.choiceRound();
+    }
+
     private void receiveInputs(String message, float deltaTime) {
         InputComponent input = i.get(logic);
-        input.interact = false;
+        input.clearActions();
 
         inputAge += deltaTime;
         if(!network.isConnected() || inputAge >= 0.5f) input.dir.setZero();
@@ -129,9 +147,16 @@ public class PlayerNetworkSync {
             input.dir.set(packet.dirX, packet.dirY).limit(1f);
             inputAge = 0f;
             interactCount = Math.max(interactCount, packet.interactCount);
+            if(session.choosingUpgrade() || packet.choiceRound != session.choiceRound())
+            {
+                appliedInteracts = interactCount;
+            }
+            if(session.choosingUpgrade() && packet.choiceRound == session.choiceRound()
+                && packet.upgradeOption >= 0 && packet.upgradeOption < session.offers.length)
+                session.choose(session.offers[packet.upgradeOption]);
         }
 
-        if(appliedInteracts < interactCount)
+        if(!session.choosingUpgrade() && appliedInteracts < interactCount)
         {
             appliedInteracts++;
             input.interact = true;
@@ -153,6 +178,14 @@ public class PlayerNetworkSync {
         packet.elapsedTime = session.getElapsedTime();
         packet.destroyedBubbles = session.destroyedBubbles;
         packet.gameOver = session.gameOver;
+        packet.won = session.won;
+        packet.melatonin = session.melatonin;
+        packet.dreamDust = session.dreamDust;
+        packet.reachedThresholds = session.reachedThresholds;
+        packet.offers = session.offers;
+        packet.choiceSeconds = session.choiceSeconds;
+        packet.upgrades = session.upgrades;
+        packet.events = session.snapshotEvents();
         packet.entities = new EntityState[networkEntities.size()];
 
         for(int index = 0; index < packet.entities.length; index++)
@@ -164,7 +197,14 @@ public class PlayerNetworkSync {
             state.y = t.get(entity).position.y;
             BubbleComponent bubble = b.get(entity);
             state.bullet = bubble == null;
-            state.solved = bubble != null && bubble.isCanDestroyable;
+            state.marked = bubble != null && bubble.marked;
+            if(state.bullet)
+            {
+                BulletComponent bullet = entity.getComponent(BulletComponent.class);
+                state.bulletScale = bullet.scale;
+                state.bulletAngle = bullet.angle;
+            }
+            else state.thoughtId = bubble.thoughtId;
             packet.entities[index] = state;
         }
 
@@ -186,6 +226,14 @@ public class PlayerNetworkSync {
         if(packet.senseAnimationState != null && packet.senseAnimationDirection != null)
             a.get(sense).setPose(packet.senseAnimationState, packet.senseAnimationDirection);
         session.applySnapshot(packet.elapsedTime, packet.destroyedBubbles, packet.gameOver);
+        session.won = packet.won;
+        session.melatonin = packet.melatonin;
+        session.dreamDust = packet.dreamDust;
+        System.arraycopy(packet.reachedThresholds, 0, session.reachedThresholds, 0, session.reachedThresholds.length);
+        session.offers = packet.offers;
+        session.choiceSeconds = packet.choiceSeconds;
+        session.upgrades = packet.upgrades;
+        session.receiveEvents(packet.events);
 
         snapshotNumber++;
         for(EntityState state : packet.entities)
@@ -198,7 +246,17 @@ public class PlayerNetworkSync {
             }
             replica.target.set(state.x, state.y);
             replica.lastSeen = snapshotNumber;
-            if(!state.bullet) b.get(replica.entity).isCanDestroyable = state.solved;
+            if(state.bullet)
+            {
+                BulletComponent bullet = replica.entity.getComponent(BulletComponent.class);
+                bullet.scale = state.bulletScale;
+                bullet.angle = state.bulletAngle;
+            }
+            else
+            {
+                b.get(replica.entity).marked = state.marked;
+                b.get(replica.entity).thoughtId = state.thoughtId;
+            }
         }
 
         var entries = replicas.entries();

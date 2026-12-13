@@ -2,7 +2,9 @@ package com.kitswiki.overthink.factories;
 
 import com.badlogic.ashley.core.Engine;
 import com.badlogic.ashley.core.Entity;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.maps.objects.RectangleMapObject;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
@@ -10,17 +12,27 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.*;
 import com.badlogic.gdx.utils.Array;
 import com.kitswiki.overthink.GameSession;
+import com.kitswiki.overthink.Upgrade;
 import com.kitswiki.overthink.components.*;
 import com.kitswiki.overthink.enums.InteractType;
 import com.kitswiki.overthink.enums.PlayerType;
 import com.kitswiki.overthink.map.TiledMapReader;
 
+import static com.kitswiki.overthink.utils.Constants.UNIT_SCALE;
+
 public class EntityFactory {
+
+    private static final short PLAYER_COLLISION = 0x0002;
 
     private final Engine engine;
     private final TiledMapReader mapReader;
     private final TextureAtlas atlas;
     private final World world;
+    private final TextureRegion kidRegion;
+    private final TextureRegion bubbleRegion;
+    private final TextureRegion bulletRegion;
+    private final GameSession session;
+    private final Array<TiledMapReader.MapShape> spawnAreas;
 
     private int nextNetworkId = 1;
 
@@ -29,6 +41,11 @@ public class EntityFactory {
         this.mapReader = mapReader;
         this.atlas = gameSession.getAssetManager().get("atlas/cooked/Bursa Game Jam 2026.atlas");
         this.world = world;
+        kidRegion = atlas.findRegion("kid");
+        bubbleRegion = new TextureRegion(gameSession.getAssetManager().get("dream/thought.png", Texture.class));
+        bulletRegion = atlas.findRegion("bullet");
+        this.session = gameSession;
+        this.spawnAreas = mapReader.findMapShapesByLayerAndType("BubbleSpawnPoints", RectangleMapObject.class);
     }
 
     public Entity createLogic()
@@ -80,11 +97,9 @@ public class EntityFactory {
         e.add(tex);
         e.add(new AnimationComponent("sense"));
         e.add(new InputComponent());
-        e.add(new LogicComponent());
-        e.add(new ContactComponent());
-        addPlayerBody(e, t.position);
         e.add(p);
         e.add(s);
+        addPlayerBody(e, t.position);
         engine.addEntity(e);
 
         return e;
@@ -95,7 +110,10 @@ public class EntityFactory {
         if(world == null) return;
         BodyComponent body = engine.createComponent(BodyComponent.class);
         body.body = handleBodyForDynamicCircle(position,0.1f,0.8f,true);
-        body.speed = 4.2f;
+        Fixture feet = body.body.getFixtureList().first();
+        Filter playerFilter = feet.getFilterData();
+        playerFilter.categoryBits = PLAYER_COLLISION;
+        feet.setFilterData(playerFilter);
         body.body.setUserData(entity);
         entity.add(body);
     }
@@ -108,10 +126,11 @@ public class EntityFactory {
         t.position.set(mapObject.x + mapObject.width / 2f, mapObject.y + mapObject.height / 2f);
 
         TextureComponent tex = engine.createComponent(TextureComponent.class);
-        tex.region = mapObject.region;
+        tex.region = kidRegion;
 
         e.add(t);
         e.add(tex);
+        e.add(new KidComponent());
         if(world != null)
         {
             BodyComponent b = engine.createComponent(BodyComponent.class);
@@ -131,17 +150,20 @@ public class EntityFactory {
         Entity e = engine.createEntity();
 
         TextureComponent tex = engine.createComponent(TextureComponent.class);
-        tex.region = atlas.findRegion("bullet");
+        tex.region = bulletRegion;
 
         TransformComponent t = engine.createComponent(TransformComponent.class);
         t.position.set(position);
 
         BulletComponent bull = engine.createComponent(BulletComponent.class);
-        bull.dir.set(dir);
+        bull.angle = dir.angleDeg();
+        bull.scale = 1f + Upgrade.HEAVY_THOUGHTS.amount * session.count(Upgrade.HEAVY_THOUGHTS);
+        bull.remainingHits = 1 + (int) Upgrade.DREAM_PIERCE.amount * session.count(Upgrade.DREAM_PIERCE);
+        float speed = GameSession.BULLET_SPEED * (1f + Upgrade.WIDE_AWAKE.amount * session.count(Upgrade.WIDE_AWAKE));
 
         BodyComponent b = engine.createComponent(BodyComponent.class);
-        b.body = handleBodyForDynamicCircle(t.position, 0.15f, 0.8f);
-        b.body.setLinearVelocity(bull.dir.x * bull.speed, bull.dir.y * bull.speed);
+        b.body = handleBodyForDynamicCircle(t.position, GameSession.BULLET_RADIUS * bull.scale, 0.8f);
+        b.body.setLinearVelocity(dir.x * speed, dir.y * speed);
         b.body.getFixtureList().first().setSensor(true);
         b.body.setUserData(e);
 
@@ -162,7 +184,7 @@ public class EntityFactory {
         Entity e = engine.createEntity();
 
         TextureComponent tex = engine.createComponent(TextureComponent.class);
-        tex.region = atlas.findRegion("bubble");
+        tex.region = bubbleRegion;
 
         TransformComponent t = engine.createComponent(TransformComponent.class);
         t.position.set(getRandomPositionForBubbles());
@@ -175,6 +197,8 @@ public class EntityFactory {
         i.interactType = InteractType.DESTROY;
 
         BubbleComponent bubb = engine.createComponent(BubbleComponent.class);
+        bubb.thoughtId = MathUtils.random(BubbleComponent.THOUGHTS.length - 1);
+        if(MathUtils.random() < session.difficulty() * 0.75f) bubb.movementType = MathUtils.random(1, 3);
 
         e.add(tex);
         e.add(t);
@@ -196,7 +220,7 @@ public class EntityFactory {
         t.position.set(x, y);
 
         TextureComponent tex = engine.createComponent(TextureComponent.class);
-        tex.region = atlas.findRegion(bullet ? "bullet" : "bubble");
+        tex.region = bullet ? bulletRegion : bubbleRegion;
 
         NetworkComponent n = engine.createComponent(NetworkComponent.class);
         n.id = id;
@@ -228,11 +252,11 @@ public class EntityFactory {
 
     private Vector2 getRandomPositionForBubbles()
     {
-        Array<TiledMapReader.MapShape> recs = mapReader.findMapShapesByLayerAndType("BubbleSpawnPoints", RectangleMapObject.class);
-        TiledMapReader.MapShape mapShape = recs.random();
+        TiledMapReader.MapShape mapShape = spawnAreas.random();
         Rectangle r = mapShape.bounds;
 
-        return new Vector2(MathUtils.random(r.x, r.x + r.width),MathUtils.random(r.y, r.y + r.height));
+        return new Vector2(MathUtils.clamp(MathUtils.random(r.x, r.x + r.width), 0.6f, 35.4f),
+                           MathUtils.clamp(MathUtils.random(r.y, r.y + r.height), 1.25f, 19f));
     }
 
     private Body handleBodyForDynamicCircle(Vector2 position,float rad,float offsetY,boolean isSensor)
@@ -319,6 +343,16 @@ public class EntityFactory {
             b.createFixture(shape, 1f);
             shape.dispose();
         }
+
+        // Match the drawn child for player collisions. Bubbles retain the Tiled contact area.
+        PolygonShape playerBoundary = new PolygonShape();
+        playerBoundary.setAsBox(kidRegion.getRegionWidth() * UNIT_SCALE / 2f,
+                                kidRegion.getRegionHeight() * UNIT_SCALE / 2f);
+        FixtureDef boundary = new FixtureDef();
+        boundary.shape = playerBoundary;
+        boundary.filter.maskBits = PLAYER_COLLISION;
+        b.createFixture(boundary);
+        playerBoundary.dispose();
 
         return b;
     }

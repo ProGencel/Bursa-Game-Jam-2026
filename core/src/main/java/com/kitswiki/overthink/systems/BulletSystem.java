@@ -38,15 +38,20 @@ public class BulletSystem extends IteratingSystem {
         {
             if(!bubb.has(target) || target.isScheduledForRemoval()) continue;
 
-            if(bubb.get(target).isCanDestroyable)
+            BubbleComponent bubble = bubb.get(target);
+            if(!bubble.marked)
             {
-                gameSession.destroyedBubbles++;
+                bubble.marked = true;
+                var position = target.getComponent(TransformComponent.class).position;
+                gameSession.emit(GameSession.EventType.SOLVE, position.x, position.y, 0f);
+            }
 
-                getEngine().removeEntity(target);
+            if(--bull.remainingHits == 0)
+            {
                 getEngine().removeEntity(entity);
-
                 return;
             }
         }
+        c.get(entity).touching.clear();
     }
 }

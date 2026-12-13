@@ -4,6 +4,8 @@ import com.badlogic.ashley.core.ComponentMapper;
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.gdx.physics.box2d.*;
 import com.kitswiki.overthink.components.ContactComponent;
+import com.kitswiki.overthink.components.BulletComponent;
+import com.kitswiki.overthink.components.BubbleComponent;
 
 public class GameContactListener implements ContactListener {
     private final ComponentMapper<ContactComponent> c = ComponentMapper.getFor(ContactComponent.class);
@@ -42,6 +44,14 @@ public class GameContactListener implements ContactListener {
         ContactComponent c = this.c.get(self);
         if(c == null)
         {
+            return;
+        }
+
+        // Keep bullet hits until BulletSystem runs, even if two physics steps begin and end the contact.
+        if(self.getComponent(BulletComponent.class) != null)
+        {
+            if(begin && other.getComponent(BubbleComponent.class) != null && !c.touching.contains(other, true))
+                c.touching.add(other);
             return;
         }
 

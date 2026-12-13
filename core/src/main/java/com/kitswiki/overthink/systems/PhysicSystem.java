@@ -4,6 +4,7 @@ import com.badlogic.ashley.core.*;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.World;
 import com.kitswiki.overthink.components.BodyComponent;
+import com.kitswiki.overthink.components.ContactComponent;
 import com.kitswiki.overthink.listeners.GameContactListener;
 
 public class PhysicSystem extends EntitySystem implements EntityListener {
@@ -45,6 +46,12 @@ public class PhysicSystem extends EntitySystem implements EntityListener {
         BodyComponent b = this.b.get(entity);
         if(b.body != null)
         {
+            for(Entity other : getEngine().getEntitiesFor(Family.all(ContactComponent.class).get()))
+            {
+                var touching = other.getComponent(ContactComponent.class).touching;
+                for(int index = touching.size - 1; index >= 0; index--)
+                    if(touching.get(index) == entity) touching.removeIndex(index);
+            }
             world.destroyBody(b.body);
             b.body = null;
         }

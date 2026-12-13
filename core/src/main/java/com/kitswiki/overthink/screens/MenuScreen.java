@@ -7,15 +7,12 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.Scaling;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.kitswiki.overthink.Main;
 import com.kitswiki.overthink.network.LanConnection;
 
-import java.net.Inet4Address;
-import java.net.NetworkInterface;
-import java.net.SocketException;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Locale;
 
 public class MenuScreen extends ScreenAdapter {
 
@@ -28,7 +25,7 @@ public class MenuScreen extends ScreenAdapter {
     private boolean hosting;
     private Label status;
     private TextButton connect;
-    private TextField address;
+    private TextField codeField;
 
     public MenuScreen(Main game, Skin skin) {
         this.game = game;
@@ -65,54 +62,97 @@ public class MenuScreen extends ScreenAdapter {
     private void showMainMenu() {
         if(pending != null) pending.close();
         pending = null;
-        title("Overthink");
-        button("Singleplayer / Test Mode", game::startSingleplayer);
-        button("Host Game", this::showHost);
-        button("Join Game", this::showJoin);
-        button("Exit", Gdx.app::exit);
+        title("OVERTHINK");
+        panel.add(new Image(skin.getDrawable("kid"), Scaling.fit)).width(42).height(62).row();
+        Label intro = new Label("Çocuğu uyanık tutan düşünceleri sil.\nDuygu işaretler, Mantık siler.", skin);
+        intro.setAlignment(com.badlogic.gdx.utils.Align.center);
+        panel.add(intro).padBottom(15).row();
+        button("Oda Kur", this::showHost);
+        button("Odaya Katıl", this::showJoin);
+        button("Tek Kişilik Test", game::startSingleplayer);
+        button("Ayarlar", this::showSettings);
+        button("Çıkış", Gdx.app::exit);
     }
 
     private void showHost() {
         hosting = true;
-        title("Host Game");
-        Label addresses = new Label("Local IPv4: " + localAddresses(), skin);
-        addresses.setWrap(true);
-        panel.add(addresses).left().row();
-        panel.add(new Label("Port: " + LanConnection.PORT, skin)).left().row();
-        addStatus("Waiting for the other player...");
-        button("Cancel", this::showMainMenu);
+        title("Oda Kur");
         pending = LanConnection.host(LanConnection.PORT);
+        panel.add(new Label("Oda kodu", skin)).left().row();
+        Label code = new Label(pending.getRoomCode(), skin);
+        code.setFontScale(1.7f);
+        panel.add(code).left().row();
+        addStatus("Aynı ağdaki oyuncu bekleniyor...");
+        button("İptal", this::showMainMenu);
     }
 
     private void showJoin() {
         hosting = false;
-        title("Join Game");
-        panel.add(new Label("Host IPv4 address", skin)).left().row();
-        address = new TextField("", skin);
-        address.setMessageText("192.168.1.10");
-        address.setMaxLength(15);
-        address.setTextFieldFilter((field, character) -> character == '.' || character >= '0' && character <= '9');
-        panel.add(address).height(36).row();
-        connect = button("Connect", this::join);
+        title("Odaya Katıl");
+        panel.add(new Label("6 karakterli oda kodu", skin)).left().row();
+        codeField = new TextField("", skin);
+        codeField.setMaxLength(6);
+        codeField.setTextFieldFilter((field, character) -> character >= 'A' && character <= 'Z'
+            || character >= 'a' && character <= 'z' || character >= '2' && character <= '9');
+        codeField.setTextFieldListener((field, character) -> {
+            if(character == '\r' || character == '\n') join();
+        });
+        panel.add(codeField).height(36).row();
+        connect = button("Bağlan", this::join);
         addStatus("");
-        button("Back", this::showMainMenu);
-        stage.setKeyboardFocus(address);
+        button("Geri", this::showMainMenu);
+        stage.setKeyboardFocus(codeField);
     }
 
     private void join() {
         if(pending != null) return;
 
-        String ip = address.getText().trim();
-        if(!isIpv4(ip))
+        String code = codeField.getText().toUpperCase(Locale.ROOT);
+        if(!LanConnection.isRoomCode(code))
         {
-            status.setText("Enter the host's IPv4 address.");
+            status.setText("Geçerli bir oda kodu gir.");
             return;
         }
 
-        status.setText("Connecting to " + ip + "...");
+        status.setText("Oda aranıyor...");
         connect.setDisabled(true);
-        address.setDisabled(true);
-        pending = LanConnection.join(ip, LanConnection.PORT);
+        codeField.setDisabled(true);
+        pending = LanConnection.join(code, LanConnection.PORT);
+    }
+
+    private void showSettings() {
+        title("Ses Ayarları");
+        var music = new Slider(0, 100, 1, false, skin);
+        var effects = new Slider(0, 100, 1, false, skin);
+        music.setValue(Math.round(game.getMusicVolume() * 100f));
+        effects.setValue(Math.round(game.getEffectsVolume() * 100f));
+        Label musicLabel = addVolumeSlider("Müzik", music);
+        Label effectsLabel = addVolumeSlider("Ses efektleri", effects);
+        ChangeListener adjust = new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                game.setAudioVolumes(music.getValue() / 100f, effects.getValue() / 100f);
+                musicLabel.setText(volumeText("Müzik", music));
+                effectsLabel.setText(volumeText("Ses efektleri", effects));
+            }
+        };
+        music.addListener(adjust);
+        effects.addListener(adjust);
+        button("Kaydet ve Dön", () -> {
+            game.saveAudioSettings();
+            showMainMenu();
+        });
+    }
+
+    private Label addVolumeSlider(String name, Slider slider) {
+        var label = new Label(volumeText(name, slider), skin);
+        panel.add(label).left().row();
+        panel.add(slider).height(24).row();
+        return label;
+    }
+
+    private String volumeText(String name, Slider slider) {
+        return name + "  %" + (int) slider.getValue();
     }
 
     private void addStatus(String message) {
@@ -127,6 +167,7 @@ public class MenuScreen extends ScreenAdapter {
         button.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
+                game.menuClick();
                 action.run();
             }
         });
@@ -146,16 +187,16 @@ public class MenuScreen extends ScreenAdapter {
         if(pending != null && pending.isClosed())
         {
             String error = pending.getError();
-            status.setText(error == null ? "The other player disconnected." : "Connection failed. " + error);
+            status.setText(error == null ? "Bağlantı kesildi." : error);
             pending = null;
             if(!hosting)
             {
                 connect.setDisabled(false);
-                address.setDisabled(false);
+                codeField.setDisabled(false);
             }
         }
 
-        ScreenUtils.clear(0.043f, 0.059f, 0.098f, 1f);
+        ScreenUtils.clear(0.058f, 0.052f, 0.11f, 1f);
         stage.act(delta);
         stage.getViewport().apply();
         stage.draw();
@@ -170,32 +211,5 @@ public class MenuScreen extends ScreenAdapter {
     public void dispose() {
         if(pending != null) pending.close();
         stage.dispose();
-    }
-
-    private static boolean isIpv4(String ip) {
-        String[] parts = ip.split("\\.", -1);
-        if(parts.length != 4) return false;
-        for(String part : parts)
-        {
-            if(!part.matches("[0-9]{1,3}") || Integer.parseInt(part) > 255) return false;
-        }
-        return true;
-    }
-
-    private static String localAddresses() {
-        var addresses = new ArrayList<String>();
-        try {
-            for(var adapter : Collections.list(NetworkInterface.getNetworkInterfaces()))
-            {
-                if(!adapter.isUp() || adapter.isLoopback()) continue;
-                for(var ip : Collections.list(adapter.getInetAddresses()))
-                {
-                    if(ip instanceof Inet4Address && !ip.isLinkLocalAddress()) addresses.add(ip.getHostAddress());
-                }
-            }
-        } catch(SocketException e) {
-            return "Unavailable";
-        }
-        return addresses.isEmpty() ? "No active LAN address" : String.join("\n", addresses);
     }
 }
